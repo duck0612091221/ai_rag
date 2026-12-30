@@ -1,8 +1,9 @@
 import hashlib
+import json
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, UploadFile, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, File, Form, UploadFile, Query, BackgroundTasks
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,7 @@ async def upload_document(
     kb_id: str,
     background: BackgroundTasks,
     file: UploadFile = File(...),
+    parse_options: str | None = Form(None),
     db: AsyncSession = Depends(get_db),
 ):
     kb = await get_kb_or_404(db, kb_id)
@@ -31,6 +33,15 @@ async def upload_document(
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
     if ext not in settings.allowed_ext_list:
         raise BizError(40002, "文件格式不支持")
+
+    options: dict = {}
+    if parse_options:
+        try:
+            options = json.loads(parse_options)
+            if not isinstance(options, dict):
+                raise ValueError
+        except Exception:
+            raise BizError(40001, "parse_options 不是合法 JSON 对象")
 
     content = await file.read()
     if len(content) > settings.max_upload_size_mb * 1024 * 1024:
@@ -56,6 +67,7 @@ async def upload_document(
         file_size=len(content),
         file_hash=file_hash,
         status="pending",
+        parse_options=options,
     )
     db.add(doc)
     kb.document_count += 1
@@ -69,7 +81,7 @@ async def upload_document(
 @router.get("/kb/{kb_id}/documents")
 async def list_documents(
     kb_id: str,
-    page_no: int = Query(1, ge=1),
+    page_no: int = Query(1, ge=1, alias="page"),
     page_size: int = Query(10, ge=1, le=100),
     status: str | None = None,
     keyword: str | None = None,

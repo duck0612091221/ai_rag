@@ -144,6 +144,9 @@ npm run dev
 - [x] Vue3 管理后台：知识库、文档、分块三级界面与分块树预览
 - [x] 质量卫士 ECharts 看板：雷达图、分场景柱状图、历史任务对比
 - [x] LLM-as-judge 裁判钩子（配置 Key 后走真实模型，未配置时启发式兜底）
+- [x] 评估明细落库：系统答案、命中分块、裁判评语，支持坏例归因
+- [x] 接口契约对齐：`dataset_name`、分页 `page/page_size`、检索/问答请求 `filters/enable_rerank/history`、评估参数快照 `child_chunk_tokens/overlap_tokens`
+- [x] 单文档 `parse_options` 分块参数覆盖；知识库/文档删除联动清理检索侧索引
 - [x] 后端 / 前端 Dockerfile 与根目录 docker-compose（含后端、Web、MySQL、pgvector）
 - [x] 评估调优报告框架（在线文档，见下方链接）
 - [ ] 检索侧：嵌入、PGVector 向量索引、BM25 倒排、混合检索（另一组）

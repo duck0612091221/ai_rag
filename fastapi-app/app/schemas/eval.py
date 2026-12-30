@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 class SampleIn(BaseModel):
@@ -9,9 +9,16 @@ class SampleIn(BaseModel):
 
 
 class DatasetCreate(BaseModel):
-    name: str
+    dataset_name: str | None = None
+    name: str | None = None
     kb_id: str
     samples: list[SampleIn]
+
+    @model_validator(mode="after")
+    def _resolve_name(self):
+        if not self.dataset_name:
+            self.dataset_name = self.name
+        return self
 
 
 class RunCreate(BaseModel):

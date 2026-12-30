@@ -6,7 +6,7 @@
     </div>
 
     <el-table :data="datasets" v-loading="loading" border>
-      <el-table-column prop="name" label="数据集名称" min-width="200" />
+      <el-table-column prop="dataset_name" label="数据集名称" min-width="200" />
       <el-table-column prop="kb_id" label="关联知识库" min-width="180" />
       <el-table-column prop="sample_count" label="样本数" width="90" />
       <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -21,7 +21,7 @@
     <el-dialog v-model="createVisible" title="新建评估数据集" width="720px">
       <el-form label-width="90px">
         <el-form-item label="名称">
-          <el-input v-model="form.name" placeholder="如：首发评估集" />
+          <el-input v-model="form.dataset_name" placeholder="如：首发评估集" />
         </el-form-item>
         <el-form-item label="知识库 ID">
           <el-input v-model="form.kb_id" placeholder="关联知识库 kb_id" />
@@ -87,19 +87,20 @@ const samples = ref([])
 const loading = ref(false)
 const createVisible = ref(false)
 const sampleVisible = ref(false)
-const form = reactive({ name: "", kb_id: "", samples: [] })
+const form = reactive({ dataset_name: "", kb_id: "", samples: [] })
 
 async function load() {
   loading.value = true
   try {
-    datasets.value = await listDatasets()
+    const data = await listDatasets()
+    datasets.value = data.list || []
   } finally {
     loading.value = false
   }
 }
 
 function openCreate() {
-  form.name = ""
+  form.dataset_name = ""
   form.kb_id = ""
   form.samples = [blankSample()]
   createVisible.value = true
@@ -114,10 +115,10 @@ function addRow() {
 }
 
 async function onSave() {
-  if (!form.name || !form.kb_id) return ElMessage.warning("请填写名称和知识库 ID")
+  if (!form.dataset_name || !form.kb_id) return ElMessage.warning("请填写名称和知识库 ID")
   if (!form.samples.length) return ElMessage.warning("至少添加一个样本")
   await createDataset({
-    name: form.name,
+    dataset_name: form.dataset_name,
     kb_id: form.kb_id,
     samples: form.samples.map((s) => ({
       question: s.question,
@@ -141,7 +142,7 @@ async function startRun(row) {
   const res = await createRun({
     dataset_id: row.dataset_id,
     kb_id: row.kb_id,
-    params: { top_k: 5, enable_rerank: true },
+    params: { top_k: 5, child_chunk_tokens: 300, overlap_tokens: 60, enable_rerank: true },
     metrics: ["recall@k", "precision@k", "faithfulness", "relevancy"],
   })
   ElMessage.success(`评估完成：${res.run_id}`)

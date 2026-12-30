@@ -6,7 +6,7 @@ BASE = "http://127.0.0.1:8000/api/v1"
 
 async def main():
     async with httpx.AsyncClient(timeout=30) as c:
-        ds = (await c.get(f"{BASE}/eval/datasets")).json()["data"][0]
+        ds = (await c.get(f"{BASE}/eval/datasets")).json()["data"]["list"][0]
         kb_id = ds["kb_id"]
         for params in [
             {"top_k": 3, "enable_rerank": False},

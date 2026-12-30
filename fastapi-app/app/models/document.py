@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy import ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -19,6 +19,7 @@ class Document(Base, TimestampMixin):
                                        comment="pending/parsing/completed/failed")
     error_msg: Mapped[str] = mapped_column(Text, default="", comment="失败原因")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, comment="分块数")
+    parse_options: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="单文档分块参数覆盖")
 
     kb: Mapped["KnowledgeBase"] = relationship(back_populates="documents")
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="document", cascade="all, delete-orphan")

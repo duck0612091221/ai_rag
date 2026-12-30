@@ -10,14 +10,15 @@ from app.models.document import Document
 from app.models.kb import KnowledgeBase
 from app.services.chunking.chunker import build_chunks
 from app.services.parsers.factory import parse_file
-from app.services.pipeline.index_client import submit_chunks
+from app.services.pipeline.index_client import submit_chunks, get_index_status
 
 
-def _resolve_chunk_cfg(kb: KnowledgeBase | None) -> dict:
+def _resolve_chunk_cfg(kb: KnowledgeBase | None, doc: Document | None = None) -> dict:
+    opts = doc.parse_options if doc and doc.parse_options else {}
     return {
-        "parent_tokens": kb.chunk_parent_tokens if kb and kb.chunk_parent_tokens else settings.chunk_parent_tokens,
-        "child_tokens": kb.chunk_child_tokens if kb and kb.chunk_child_tokens else settings.chunk_child_tokens,
-        "overlap_tokens": kb.chunk_overlap_tokens if kb and kb.chunk_overlap_tokens else settings.chunk_overlap_tokens,
+        "parent_tokens": opts.get("parent_chunk_tokens") or (kb.chunk_parent_tokens if kb and kb.chunk_parent_tokens else settings.chunk_parent_tokens),
+        "child_tokens": opts.get("child_chunk_tokens") or (kb.chunk_child_tokens if kb and kb.chunk_child_tokens else settings.chunk_child_tokens),
+        "overlap_tokens": opts.get("overlap_tokens") or (kb.chunk_overlap_tokens if kb and kb.chunk_overlap_tokens else settings.chunk_overlap_tokens),
     }
 
 
@@ -32,7 +33,7 @@ async def process_document(db: AsyncSession, document_id: str) -> None:
 
     try:
         kb = (await db.execute(select(KnowledgeBase).where(KnowledgeBase.kb_id == doc.kb_id))).scalar_one_or_none()
-        chunk_cfg = _resolve_chunk_cfg(kb)
+        chunk_cfg = _resolve_chunk_cfg(kb, doc)
         parsed = parse_file(Path(doc.file_path))
         sections = [
             {"heading": s.heading, "level": s.level, "page": s.page, "text": s.text}
@@ -52,8 +53,17 @@ async def process_document(db: AsyncSession, document_id: str) -> None:
         payload = [_chunk_payload(c) for c in chunks]
         try:
             await submit_chunks(doc.kb_id, document_id, payload)
-            doc.status = "completed"
-            doc.error_msg = ""
+            try:
+                status = await get_index_status(document_id)
+                if status.get("index_status") == "failed":
+                    doc.status = "failed"
+                    doc.error_msg = f"索引写入失败: {status.get('last_error', '')}"
+                else:
+                    doc.status = "completed"
+                    doc.error_msg = ""
+            except Exception:
+                doc.status = "completed"
+                doc.error_msg = ""
         except Exception as index_exc:
             doc.status = "completed"
             doc.error_msg = f"索引服务未连接，分块已入本地库待同步: {index_exc}"

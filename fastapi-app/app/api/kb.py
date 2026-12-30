@@ -6,8 +6,10 @@ from app.api.deps import get_kb_or_404, new_id
 from app.common.response import ok, page
 from app.core.errors import BizError
 from app.db.session import get_db
+from app.models.document import Document
 from app.models.kb import KnowledgeBase
 from app.schemas.kb import KBCreate, KBOut, KBUpdate
+from app.services.pipeline.index_client import delete_document_index
 
 router = APIRouter(prefix="/kb", tags=["知识库管理"])
 
@@ -30,7 +32,7 @@ async def create_kb(body: KBCreate, db: AsyncSession = Depends(get_db)):
 
 @router.get("")
 async def list_kb(
-    page_no: int = Query(1, ge=1),
+    page_no: int = Query(1, ge=1, alias="page"),
     page_size: int = Query(10, ge=1, le=100),
     keyword: str | None = None,
     db: AsyncSession = Depends(get_db),
@@ -71,6 +73,12 @@ async def update_kb(kb_id: str, body: KBUpdate, db: AsyncSession = Depends(get_d
 @router.delete("/{kb_id}")
 async def delete_kb(kb_id: str, db: AsyncSession = Depends(get_db)):
     kb = await get_kb_or_404(db, kb_id)
+    docs = (await db.execute(select(Document).where(Document.kb_id == kb_id))).scalars().all()
+    for doc in docs:
+        try:
+            await delete_document_index(doc.document_id)
+        except Exception:
+            pass
     doc_count = kb.document_count
     await db.delete(kb)
     await db.commit()
