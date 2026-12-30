@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+*.sqlite3
+
+# Node
+node_modules/
+dist/
+npm-debug.log*
+yarn-error.log*
+
+# 环境与密钥（不提交真实配置）
+.env
+*.env.local
+
+# 上传文件与本地存储
+storage/
+uploads/
+
+#  IDE / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

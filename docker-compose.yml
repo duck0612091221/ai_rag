@@ -1,0 +1,53 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: airag-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: ai_rag
+      MYSQL_CHARSET: utf8mb4
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+  pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: airag-pgvector
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag_vector
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./fastapi-app
+    container_name: airag-backend
+    env_file: ./fastapi-app/.env
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PASSWORD: root
+      UPLOAD_DIR: /storage/uploads
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads:/storage/uploads
+    depends_on:
+      - mysql
+
+  web:
+    build: ./admin-web
+    container_name: airag-web
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
+  pg_data:
+  uploads:
